@@ -10,4 +10,6 @@ coverage/
 !.env.example
 *.log
 .DS_Store
+src/private/
+result.json
 

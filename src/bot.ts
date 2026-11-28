@@ -1,4 +1,5 @@
 import type { Database } from './db.js';
+import { generateMarkovReply, parseMarkovAddress } from './markov.js';
 import { clearSession, getItemAssignees, getSession, getSetting, getTaskAssignees, getUser, putSession, upsertUser } from './store.js';
 import type { Env, ItemRow, ItemStatus, SessionRow, TaskRow, TelegramMessage, TelegramUpdate, UserRow } from './types.js';
 import type { TelegramApi } from './telegram.js';
@@ -647,6 +648,15 @@ export async function handleUpdate(update: TelegramUpdate, env: Env, db: Databas
   // Unrecognized commands in groups may be addressed to another bot; never forward them as suggestions.
   if (!privateChat && firstToken.startsWith('/')) return;
   if (await formInput(ctx, message)) return;
-  if (!privateChat) return;
+  if (!privateChat) {
+    if (env.MARKOV_CHAT_ID !== String(message.chat.id)) return;
+    const prompt = parseMarkovAddress(input, env.BOT_USERNAME);
+    if (prompt === null) return;
+    await telegram.sendMessage(ctx.chatId, generateMarkovReply(prompt, input) ?? '🤐', {
+      ...topicExtra(ctx),
+      reply_parameters: { message_id: message.message_id, allow_sending_without_reply: true },
+    });
+    return;
+  }
   await say(ctx, 'Выберите действие в меню. Для предложения нажмите «💡 Предложить идею».'); await menu(ctx);
 }

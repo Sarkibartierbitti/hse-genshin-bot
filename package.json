@@ -9,6 +9,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "markov:build": "node scripts/build-markov.mjs",
     "dev": "wrangler dev",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.ts",

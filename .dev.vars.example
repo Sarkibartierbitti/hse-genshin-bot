@@ -3,3 +3,5 @@ TELEGRAM_BOT_TOKEN="replace-with-botfather-token"
 WEBHOOK_SECRET="replace-with-random-hex-string"
 BOOTSTRAP_ORG_IDS=""
 BOT_USERNAME="your_new_bot"
+# Optional. Telegram group ID where the static Markov model may answer.
+MARKOV_CHAT_ID=""

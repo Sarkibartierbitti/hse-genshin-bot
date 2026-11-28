@@ -72,6 +72,56 @@ test('participant cannot read internal cards, task IDs or mutate with old organi
   } finally { h.close(); }
 });
 
+test('Markov addresses reply to the source message only in the configured group', async () => {
+  const h = harness();
+  try {
+    h.env.BOT_USERNAME = 'hsg_org_bot';
+    const topic = { chat: { id: -100555, type: 'supergroup' as const }, message_thread_id: 12 };
+    await h.send(MEMBER, 'Какома, привет!', topic);
+    h.env.MARKOV_CHAT_ID = String(topic.chat.id);
+    await h.send(MEMBER, 'Какома, привет!', { chat: { id: -456, type: 'group' } });
+    await h.send(MEMBER, 'Привет, как дела?', topic);
+    await h.send(MEMBER, '@another_bot привет!', topic);
+    await h.send(MEMBER, '/unknown @hsg_org_bot', topic);
+    await h.send({ ...MEMBER, is_bot: true }, 'Какома, привет!', topic);
+    assert.equal(h.sent.length, 0);
+
+    for (const text of ['кАкОмА, как дела?', '@hsg_org_bot привет!']) {
+      const original = await h.send(MEMBER, text, topic);
+      const reply = h.sent.at(-1)!;
+      assert.equal(reply.text, '🤐', 'without a loaded model the reply cannot repeat prompt words');
+      assert.equal(reply.chatId, topic.chat.id);
+      assert.equal(reply.extra.message_thread_id, topic.message_thread_id);
+      assert.equal(reply.extra.reply_parameters.message_id, original.message_id);
+    }
+    assert.equal(h.sent.length, 2);
+
+    h.env.MARKOV_CHAT_ID = String(MEMBER.id);
+    await h.send(MEMBER, 'Какома, привет!');
+    assert.ok(h.sent.slice(2).every(message => !message.extra.reply_parameters));
+  } finally { h.close(); }
+});
+
+test('Markov addresses do not take over Telegram callbacks or active forms', async () => {
+  const h = harness();
+  try {
+    const topic = { chat: { id: -100555, type: 'supergroup' as const }, message_thread_id: 12 };
+    h.env.MARKOV_CHAT_ID = String(topic.chat.id);
+    const text = 'Какома, когда встреча?';
+    await h.press(MEMBER, 'menu', { ...topic, text });
+    assert.equal(h.sent.length, 1);
+    assert.match(h.sent[0].text, /Выберите действие/);
+
+    await h.send(ALICE, '/suggestionschat', { chat: { id: -100999, type: 'supergroup' } });
+    await h.send(MEMBER, '/suggest', topic);
+    const before = h.sent.length;
+    await h.send(MEMBER, text, topic);
+    assert.equal(h.sent.length, before + 1);
+    assert.match(h.sent.at(-1)!.text, /Предложение принято/);
+    assert.equal((await h.db.get<{ body_text: string }>('SELECT body_text FROM suggestions'))?.body_text, text);
+  } finally { h.close(); }
+});
+
 test('event wizard survives calls, publishes by visibility and supports multiple assignees and forwarded registration post', async () => {
   const h = harness();
   try {

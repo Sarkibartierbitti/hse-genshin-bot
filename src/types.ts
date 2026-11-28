@@ -6,6 +6,7 @@ export interface Env {
   BOOTSTRAP_ORG_IDS?: string;
   TIMEZONE?: string;
   BOT_USERNAME?: string;
+  MARKOV_CHAT_ID?: string;
   BROADCAST_BATCH_SIZE?: string;
   DELIVERY_QUEUE?: Queue<{ notificationId: string }>;
 }
